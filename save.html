@@ -68,7 +68,7 @@
       display: block !important;
     }
 
-    /* Portrait mode on phone/iPad: camera fills red zone, Back/Download buttons fill yellow zone */
+    /* Portrait mode on phone/iPad: large vertical digicam + Back/Download buttons placed cleanly below camera body */
     body.portrait-vertical .app-container {
       width: 100vw;
       max-width: 100vw;
@@ -79,8 +79,8 @@
     }
 
     body.portrait-vertical #digicam-img {
-      max-width: 78vh;
-      max-height: 155vw;
+      max-width: 82vh;
+      max-height: 175vw;
     }
 
     body.portrait-vertical .camera-wrapper {
@@ -97,7 +97,7 @@
     }
 
     body.portrait-vertical .controls-row {
-      margin-top: -12% !important;
+      margin-top: -5% !important;
       gap: 4vw;
       padding: 0 4vw;
       width: 100%;
@@ -108,13 +108,12 @@
     }
 
     body.portrait-vertical .img-btn img {
-      height: clamp(76px, 19vw, 112px);
+      height: clamp(82px, 21vw, 120px);
       max-width: 44vw;
       width: auto;
     }
 
     /* Larger buttons positioned nicely below the enlarged desktop digicam */
-        /* Larger buttons positioned nicely below the enlarged desktop digicam */
     .controls-row {
       position: relative;
       z-index: 20;
@@ -125,7 +124,6 @@
       gap: 28px;
       width: 100%;
     }
-
 
     .img-btn {
       background: none;
