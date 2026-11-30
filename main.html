@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Digicam</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #ffffff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .app-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 90vw;
+      max-height: 95vh;
+    }
+
+    .camera-wrapper {
+      position: relative;
+      display: inline-block;
+      line-height: 0;
+    }
+
+    #digicam-img {
+      display: block;
+      max-width: 90vw;
+      max-height: 75vh;
+      width: auto;
+      height: auto;
+    }
+
+    #screen {
+      position: absolute !important;
+      overflow: hidden !important;
+      background-color: #000 !important;
+      z-index: 10;
+    }
+
+    #webcam,
+    #webcam-bloom {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      min-width: 0 !important;
+      min-height: 0 !important;
+      max-width: none !important;
+      max-height: none !important;
+      object-fit: cover !important;
+      transform: scaleX(-1) !important;
+      display: block !important;
+    }
+
+    /* Highlight-only bloom */
+    #webcam-bloom {
+      opacity: 0;
+      pointer-events: none;
+      mix-blend-mode: screen;
+      filter: brightness(0.62) contrast(3.2) blur(8px) sepia(0.8) saturate(2.5) hue-rotate(-15deg);
+      transition: opacity 0.2s ease;
+    }
+
+    /* Warm amber overlay */
+    #warm-tint {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: linear-gradient(180deg, rgba(255, 145, 55, 0.30) 0%, rgba(235, 105, 35, 0.28) 100%);
+      mix-blend-mode: multiply;
+      transition: opacity 0.2s ease;
+    }
+
+    /* 2000s filter state */
+    #screen.filter-2000s #webcam {
+      filter: sepia(0.32) saturate(2.05) hue-rotate(-19deg) brightness(0.96) contrast(1.18) blur(0.35px);
+    }
+
+    #screen.filter-2000s #webcam-bloom {
+      opacity: 0.75;
+    }
+
+    #screen.filter-2000s #warm-tint {
+      opacity: 1;
+    }
+
+    /* B&W filter state */
+    #screen.filter-bw #webcam {
+      filter: grayscale(1) contrast(1.25) brightness(1.03) blur(0.25px);
+    }
+
+    #screen.filter-bw #webcam-bloom {
+      opacity: 0.45;
+      filter: grayscale(1) brightness(0.65) contrast(3.4) blur(7px);
+    }
+
+    /* Translucent white 3-2-1 countdown centered inside the LCD screen */
+    #countdown-display {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: clamp(48px, 11vh, 110px);
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.5);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    #countdown-display.visible {
+      opacity: 1;
+    }
+
+    .controls-row {
+      position: relative;
+      z-index: 20;
+      margin-top: -45%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      width: 100%;
+    }
+
+    .img-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    .img-btn:hover {
+      transform: scale(1.04);
+    }
+
+    .img-btn:active {
+      transform: scale(0.96);
+    }
+
+    .img-btn img {
+      display: block;
+      height: 85px;
+      width: auto;
+    }
+
+    .filter-box {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 85px;
+    }
+
+    .filter-box img {
+      display: block;
+      height: 85px;
+      width: auto;
+    }
+
+    .triangle-btn {
+      position: absolute;
+      top: 53%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      padding: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease;
+    }
+
+    .triangle-btn:hover {
+      transform: translateY(-50%) scale(1.12);
+    }
+
+    .triangle-btn:active {
+      transform: translateY(-50%) scale(0.92);
+    }
+
+    .triangle-left {
+      left: 0px;
+    }
+
+    .triangle-right {
+      right: 0px;
+    }
+
+    .triangle-left::after {
+      content: '';
+      display: block;
+      width: 0;
+      height: 0;
+      border-top: 8px solid transparent;
+      border-bottom: 8px solid transparent;
+      border-right: 11px solid #000000;
+    }
+
+    .triangle-right::after {
+      content: '';
+      display: block;
+      width: 0;
+      height: 0;
+      border-top: 8px solid transparent;
+      border-bottom: 8px solid transparent;
+      border-left: 11px solid #000000;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <div class="camera-wrapper">
+      <img id="digicam-img" src="digicam.png" alt="Digicam">
+      <div id="screen">
+        <video id="webcam" autoplay playsinline></video>
+        <video id="webcam-bloom" autoplay playsinline muted></video>
+        <div id="warm-tint"></div>
+        <div id="countdown-display"></div>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <button type="button" id="flash-btn" class="img-btn" aria-label="Flash">
+        <img id="flash-img" src="no_flash.png" alt="No Flash">
+      </button>
+
+      <button type="button" id="camera-btn" class="img-btn" aria-label="Camera">
+        <img src="camera.png" alt="Camera">
+      </button>
+
+      <div class="filter-box">
+        <button type="button" id="prev-filter-btn" class="triangle-btn triangle-left" aria-label="Previous Filter"></button>
+        <img id="filter-img" src="no_filter.png" alt="no_filter">
+        <button type="button" id="next-filter-btn" class="triangle-btn triangle-right" aria-label="Next Filter"></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const img = document.getElementById('digicam-img');
+    const screen = document.getElementById('screen');
+    const video = document.getElementById('webcam');
+    const videoBloom = document.getElementById('webcam-bloom');
+
+    // Flash state toggle
+    let flash = false;
+    const flashBtn = document.getElementById('flash-btn');
+    const flashImg = document.getElementById('flash-img');
+
+    flashBtn.addEventListener('click', () => {
+      flash = !flash;
+      if (flash) {
+        flashImg.src = 'flash.png';
+        flashImg.alt = 'Flash On';
+      } else {
+        flashImg.src = 'no_flash.png';
+        flashImg.alt = 'No Flash';
+      }
+    });
+
+    // Filter state toggle
+    const filters = ['no_filter', '2000s', 'B&W'];
+    let currentFilterIndex = 0;
+    let filter = filters[currentFilterIndex];
+
+    const filterImg = document.getElementById('filter-img');
+    const prevFilterBtn = document.getElementById('prev-filter-btn');
+    const nextFilterBtn = document.getElementById('next-filter-btn');
+
+    function applyCameraFilter() {
+      screen.classList.remove('filter-2000s', 'filter-bw');
+
+      if (filter === '2000s') {
+        screen.classList.add('filter-2000s');
+      } else if (filter === 'B&W') {
+        screen.classList.add('filter-bw');
+      }
+    }
+
+    function updateFilter(step) {
+      currentFilterIndex = (currentFilterIndex + step + filters.length) % filters.length;
+      filter = filters[currentFilterIndex];
+      filterImg.src = `${filter}.png`;
+      filterImg.alt = filter;
+      applyCameraFilter();
+    }
+
+    nextFilterBtn.addEventListener('click', () => updateFilter(1));
+    prevFilterBtn.addEventListener('click', () => updateFilter(-1));
+
+    // Capture the filtered & mirrored frame onto a canvas matching the LCD screen's aspect ratio
+    function captureFilteredPhoto() {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (!vw || !vh) return null;
+
+      // Crop video to match the visible LCD screen aspect ratio (replicating object-fit: cover)
+      const screenRect = screen.getBoundingClientRect();
+      const targetAspect = screenRect.width && screenRect.height
+        ? screenRect.width / screenRect.height
+        : vw / vh;
+      const videoAspect = vw / vh;
+
+      let sx = 0, sy = 0, sWidth = vw, sHeight = vh;
+      if (videoAspect > targetAspect) {
+        sWidth = vh * targetAspect;
+        sx = (vw - sWidth) / 2;
+      } else if (videoAspect < targetAspect) {
+        sHeight = vw / targetAspect;
+        sy = (vh - sHeight) / 2;
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(sWidth);
+      canvas.height = Math.round(sHeight);
+      const ctx = canvas.getContext('2d');
+
+      // Mirror horizontally to match scaleX(-1)
+      ctx.save();
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+
+      // 1. Base video frame with active filter
+      if (filter === '2000s') {
+        ctx.filter = 'sepia(0.32) saturate(2.05) hue-rotate(-19deg) brightness(0.96) contrast(1.18) blur(0.35px)';
+      } else if (filter === 'B&W') {
+        ctx.filter = 'grayscale(1) contrast(1.25) brightness(1.03) blur(0.25px)';
+      } else {
+        ctx.filter = 'none';
+      }
+      ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+
+      // 2. Highlight bloom layer (screen blend mode)
+      if (filter === '2000s') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = 0.75;
+        ctx.filter = 'brightness(0.62) contrast(3.2) blur(8px) sepia(0.8) saturate(2.5) hue-rotate(-15deg)';
+        ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+        ctx.restore();
+      } else if (filter === 'B&W') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = 0.45;
+        ctx.filter = 'grayscale(1) brightness(0.65) contrast(3.4) blur(7px)';
+        ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+        ctx.restore();
+      }
+
+      ctx.restore();
+
+      // 3. Warm amber multiply overlay for 2000s filter
+      if (filter === '2000s') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'multiply';
+        const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, 'rgba(255, 145, 55, 0.30)');
+        grad.addColorStop(1, 'rgba(235, 105, 35, 0.28)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+      }
+
+      return canvas.toDataURL('image/png');
+    }
+
+    // 3-2-1 Countdown when camera button is pressed, then capture & navigate to save.html
+    const cameraBtn = document.getElementById('camera-btn');
+    const countdownDisplay = document.getElementById('countdown-display');
+    let isCountingDown = false;
+
+    cameraBtn.addEventListener('click', () => {
+      if (isCountingDown) return;
+      isCountingDown = true;
+
+      let count = 3;
+      countdownDisplay.textContent = count;
+      countdownDisplay.classList.add('visible');
+
+      const timer = setInterval(() => {
+        count--;
+        if (count > 0) {
+          countdownDisplay.textContent = count;
+        } else {
+          clearInterval(timer);
+          countdownDisplay.classList.remove('visible');
+          countdownDisplay.textContent = '';
+
+          const photoDataUrl = captureFilteredPhoto();
+          if (photoDataUrl) {
+            sessionStorage.setItem('capturedPhoto', photoDataUrl);
+            sessionStorage.setItem('capturedFilter', filter);
+            sessionStorage.setItem('capturedFlash', String(flash));
+          }
+
+          window.location.href = 'save.html';
+        }
+      }, 1000);
+    });
+
+    function fitScreenToBlackBox() {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      if (!w || !h) return;
+
+      canvas.width = w;
+      canvas.height = h;
+      ctx.drawImage(img, 0, 0);
+
+      const data = ctx.getImageData(0, 0, w, h).data;
+
+      const startX = Math.floor(w * 0.35);
+      const startY = Math.floor(h * 0.50);
+
+      const isBlack = (x, y) => {
+        const i = (y * w + x) * 4;
+        return data[i + 3] > 200 && data[i] < 25 && data[i + 1] < 25 && data[i + 2] < 25;
+      };
+
+      let left = startX, right = startX, top = startY, bottom = startY;
+      while (left > 0 && isBlack(left - 1, startY)) left--;
+      while (right < w - 1 && isBlack(right + 1, startY)) right++;
+      while (top > 0 && isBlack(startX, top - 1)) top--;
+      while (bottom < h - 1 && isBlack(startX, bottom + 1)) bottom++;
+
+      screen.style.left = ((left / w) * 100) + '%';
+      screen.style.top = ((top / h) * 100) + '%';
+      screen.style.width = (((right - left + 1) / w) * 100) + '%';
+      screen.style.height = (((bottom - top + 1) / h) * 100) + '%';
+    }
+
+    if (img.complete) {
+      fitScreenToBlackBox();
+    } else {
+      img.addEventListener('load', fitScreenToBlackBox);
+    }
+
+    async function startCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user' },
+          audio: false
+        });
+        video.srcObject = stream;
+        videoBloom.srcObject = stream;
+      } catch (err) {
+        console.error('Camera access denied or unavailable:', err);
+      }
+    }
+
+    startCamera();
+  </script>
+</body>
+</html>

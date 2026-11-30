@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Digicam - Preview</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #ffffff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .app-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 90vw;
+      max-height: 95vh;
+    }
+
+    .camera-wrapper {
+      position: relative;
+      display: inline-block;
+      line-height: 0;
+    }
+
+    #digicam-img {
+      display: block;
+      max-width: 90vw;
+      max-height: 75vh;
+      width: auto;
+      height: auto;
+    }
+
+    #screen {
+      position: absolute !important;
+      overflow: hidden !important;
+      background-color: #000 !important;
+      z-index: 10;
+    }
+
+    #captured-photo {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+      display: block !important;
+    }
+
+    .controls-row {
+      position: relative;
+      z-index: 20;
+      margin-top: -45%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      width: 100%;
+    }
+
+    .img-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    .img-btn:hover {
+      transform: scale(1.04);
+    }
+
+    .img-btn:active {
+      transform: scale(0.96);
+    }
+
+    .img-btn img {
+      display: block;
+      height: 85px;
+      width: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <div class="camera-wrapper">
+      <img id="digicam-img" src="digicam.png" alt="Digicam">
+      <div id="screen">
+        <img id="captured-photo" alt="Captured Photo">
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <button type="button" id="back-btn" class="img-btn" aria-label="Back">
+        <img src="back.png" alt="Back">
+      </button>
+
+      <button type="button" id="download-btn" class="img-btn" aria-label="Download">
+        <img src="download.png" alt="Download">
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const img = document.getElementById('digicam-img');
+    const screen = document.getElementById('screen');
+    const capturedPhoto = document.getElementById('captured-photo');
+
+    // Load the captured photo saved from main.html
+    const photoDataUrl = sessionStorage.getItem('capturedPhoto');
+    if (photoDataUrl) {
+      capturedPhoto.src = photoDataUrl;
+    }
+
+    // Back button returns to main.html
+    const backBtn = document.getElementById('back-btn');
+    backBtn.addEventListener('click', () => {
+      window.location.href = 'main.html';
+    });
+
+    // Helper: Convert data URL to Blob
+    function dataURLToBlob(dataUrl) {
+      const parts = dataUrl.split(',');
+      const mime = parts[0].match(/:(.*?);/)[1];
+      const binary = atob(parts[1]);
+      const array = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        array[i] = binary.charCodeAt(i);
+      }
+      return new Blob([array], { type: mime });
+    }
+
+    // Helper: Standard Blob download fallback
+    function triggerBlobDownload(blob, filename) {
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    }
+
+    // Download button: uses mobile native Share/Save to Photos sheet on phones, Blob download on desktop
+    const downloadBtn = document.getElementById('download-btn');
+    downloadBtn.addEventListener('click', async () => {
+      if (!photoDataUrl) return;
+
+      const filename = `digicam_${Date.now()}.png`;
+      const blob = dataURLToBlob(photoDataUrl);
+      const file = new File([blob], filename, { type: 'image/png' });
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+      if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: 'Digicam Photo'
+          });
+          return;
+        } catch (err) {
+          // If the user dismissed the share sheet, do nothing; otherwise fall back to download
+          if (err.name === 'AbortError') return;
+        }
+      }
+
+      triggerBlobDownload(blob, filename);
+    });
+
+    function fitScreenToBlackBox() {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      if (!w || !h) return;
+
+      canvas.width = w;
+      canvas.height = h;
+      ctx.drawImage(img, 0, 0);
+
+      const data = ctx.getImageData(0, 0, w, h).data;
+
+      const startX = Math.floor(w * 0.35);
+      const startY = Math.floor(h * 0.50);
+
+      const isBlack = (x, y) => {
+        const i = (y * w + x) * 4;
+        return data[i + 3] > 200 && data[i] < 25 && data[i + 1] < 25 && data[i + 2] < 25;
+      };
+
+      let left = startX, right = startX, top = startY, bottom = startY;
+      while (left > 0 && isBlack(left - 1, startY)) left--;
+      while (right < w - 1 && isBlack(right + 1, startY)) right++;
+      while (top > 0 && isBlack(startX, top - 1)) top--;
+      while (bottom < h - 1 && isBlack(startX, bottom + 1)) bottom++;
+
+      screen.style.left = ((left / w) * 100) + '%';
+      screen.style.top = ((top / h) * 100) + '%';
+      screen.style.width = (((right - left + 1) / w) * 100) + '%';
+      screen.style.height = (((bottom - top + 1) / h) * 100) + '%';
+    }
+
+    if (img.complete) {
+      fitScreenToBlackBox();
+    } else {
+      img.addEventListener('load', fitScreenToBlackBox);
+    }
+  </script>
+</body>
+</html>
