@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Digicam - Preview</title>
   <style>
     * {
@@ -28,10 +29,17 @@
       max-height: 95vh;
     }
 
+    .camera-stage {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
     .camera-wrapper {
       position: relative;
       display: inline-block;
       line-height: 0;
+      transform-origin: center center;
     }
 
     #digicam-img {
@@ -58,6 +66,42 @@
       display: block !important;
     }
 
+    /* Portrait mode on phone/iPad: rotate camera 90deg clockwise[span_3](start_span)[span_3](end_span) and counter-rotate captured photo */
+    body.portrait-vertical .app-container {
+      max-width: 96vw;
+      max-height: 96vh;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    body.portrait-vertical #digicam-img {
+      max-width: 68vh;
+      max-height: 82vw;
+    }
+
+    body.portrait-vertical .camera-wrapper {
+      transform: rotate(90deg);
+    }
+
+    body.portrait-vertical #captured-photo {
+      inset: auto !important;
+      top: 50% !important;
+      left: 50% !important;
+      width: var(--photo-rot-w, 100%) !important;
+      height: var(--photo-rot-h, 100%) !important;
+      transform: translate(-50%, -50%) rotate(-90deg) !important;
+    }
+
+    body.portrait-vertical .controls-row {
+      margin-top: 0 !important;
+      gap: 16px;
+    }
+
+    body.portrait-vertical .img-btn img {
+      height: clamp(80px, 12vh, 115px);
+      max-width: 44vw;
+    }
+
     .controls-row {
       position: relative;
       z-index: 20;
@@ -65,7 +109,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 24px;
+      gap: 20px;
       width: 100%;
     }
 
@@ -90,17 +134,21 @@
 
     .img-btn img {
       display: block;
-      height: 85px;
+      height: clamp(95px, 14vh, 130px);
+      max-width: 44vw;
       width: auto;
+      object-fit: contain;
     }
   </style>
 </head>
 <body>
   <div class="app-container">
-    <div class="camera-wrapper">
-      <img id="digicam-img" src="digicam.png" alt="Digicam">
-      <div id="screen">
-        <img id="captured-photo" alt="Captured Photo">
+    <div class="camera-stage" id="camera-stage">
+      <div class="camera-wrapper" id="camera-wrapper">
+        <img id="digicam-img" src="digicam.png" alt="Digicam">
+        <div id="screen">
+          <img id="captured-photo" alt="Captured Photo">
+        </div>
       </div>
     </div>
 
@@ -118,15 +166,53 @@
   <script>
     const img = document.getElementById('digicam-img');
     const screen = document.getElementById('screen');
+    const cameraStage = document.getElementById('camera-stage');
+    const cameraWrapper = document.getElementById('camera-wrapper');
     const capturedPhoto = document.getElementById('captured-photo');
 
-    // Load the captured photo saved from main.html
+    function isMobileOrTabletDevice() {
+      return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    function updateOrientationLayout() {
+      const isPortrait = window.innerHeight > window.innerWidth;
+      const shouldRotateVertical = isMobileOrTabletDevice() && isPortrait;
+
+      document.body.classList.toggle('portrait-vertical', shouldRotateVertical);
+
+      if (shouldRotateVertical) {
+        const w = cameraWrapper.offsetWidth;
+        const h = cameraWrapper.offsetHeight;
+        if (w && h) {
+          cameraStage.style.width = h + 'px';
+          cameraStage.style.height = w + 'px';
+        }
+
+        const sw = screen.offsetWidth;
+        const sh = screen.offsetHeight;
+        if (sw && sh) {
+          screen.style.setProperty('--photo-rot-w', sh + 'px');
+          screen.style.setProperty('--photo-rot-h', sw + 'px');
+        }
+      } else {
+        cameraStage.style.width = '';
+        cameraStage.style.height = '';
+        screen.style.removeProperty('--photo-rot-w');
+        screen.style.removeProperty('--photo-rot-h');
+      }
+    }
+
+    window.addEventListener('resize', updateOrientationLayout);
+    window.addEventListener('orientationchange', () => setTimeout(updateOrientationLayout, 100));
+
+    // Load the captured photo saved from index.html
     const photoDataUrl = sessionStorage.getItem('capturedPhoto');
     if (photoDataUrl) {
       capturedPhoto.src = photoDataUrl;
     }
 
-    // Back button returns to main.html
+    // Back button returns to index.html
     const backBtn = document.getElementById('back-btn');
     backBtn.addEventListener('click', () => {
       window.location.href = 'index.html';
@@ -156,7 +242,7 @@
       setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
     }
 
-    // Download button: uses mobile native Share/Save to Photos sheet on phones, Blob download on desktop
+    // Download button: uses mobile native Share/Save to Photos sheet on phones & iPads, Blob download on desktop
     const downloadBtn = document.getElementById('download-btn');
     downloadBtn.addEventListener('click', async () => {
       if (!photoDataUrl) return;
@@ -164,9 +250,8 @@
       const filename = `digicam_${Date.now()}.png`;
       const blob = dataURLToBlob(photoDataUrl);
       const file = new File([blob], filename, { type: 'image/png' });
-      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
-      if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+      if (isMobileOrTabletDevice() && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
           await navigator.share({
             files: [file],
@@ -174,7 +259,6 @@
           });
           return;
         } catch (err) {
-          // If the user dismissed the share sheet, do nothing; otherwise fall back to download
           if (err.name === 'AbortError') return;
         }
       }
@@ -213,6 +297,8 @@
       screen.style.top = ((top / h) * 100) + '%';
       screen.style.width = (((right - left + 1) / w) * 100) + '%';
       screen.style.height = (((bottom - top + 1) / h) * 100) + '%';
+
+      updateOrientationLayout();
     }
 
     if (img.complete) {
@@ -220,6 +306,8 @@
     } else {
       img.addEventListener('load', fitScreenToBlackBox);
     }
+
+    updateOrientationLayout();
   </script>
 </body>
 </html>

@@ -29,10 +29,17 @@
       max-height: 95vh;
     }
 
+    .camera-stage {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
     .camera-wrapper {
       position: relative;
       display: inline-block;
       line-height: 0;
+      transform-origin: center center;
     }
 
     #digicam-img {
@@ -69,6 +76,54 @@
     #screen.rear-camera #webcam,
     #screen.rear-camera #webcam-bloom {
       transform: none !important;
+    }
+
+    /* Portrait mode on phone/iPad: rotate camera 90deg clockwise and counter-rotate video feed */
+    body.portrait-vertical .app-container {
+      max-width: 96vw;
+      max-height: 96vh;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    body.portrait-vertical #digicam-img {
+      max-width: 68vh;
+      max-height: 82vw;
+    }
+
+    body.portrait-vertical .camera-wrapper {
+      transform: rotate(90deg);
+    }
+
+    body.portrait-vertical #webcam,
+    body.portrait-vertical #webcam-bloom {
+      inset: auto !important;
+      top: 50% !important;
+      left: 50% !important;
+      width: var(--video-rot-w, 100%) !important;
+      height: var(--video-rot-h, 100%) !important;
+      transform: translate(-50%, -50%) rotate(-90deg) scaleX(-1) !important;
+    }
+
+    body.portrait-vertical #screen.rear-camera #webcam,
+    body.portrait-vertical #screen.rear-camera #webcam-bloom {
+      transform: translate(-50%, -50%) rotate(-90deg) !important;
+    }
+
+    body.portrait-vertical #countdown-display {
+      transform: rotate(-90deg);
+    }
+
+    body.portrait-vertical .controls-row {
+      margin-top: 0 !important;
+      gap: 12px;
+      flex-wrap: nowrap;
+    }
+
+    body.portrait-vertical .img-btn img,
+    body.portrait-vertical .filter-box,
+    body.portrait-vertical .filter-box img {
+      height: clamp(60px, 14vw, 85px);
     }
 
     /* Highlight-only bloom */
@@ -129,7 +184,7 @@
       pointer-events: none;
       z-index: 15;
       opacity: 0;
-      transition: opacity 0.15s ease, transform 0.15s ease;
+      transition: opacity 0.15s ease;
     }
 
     #countdown-display.visible {
@@ -256,13 +311,15 @@
   <div id="flash-overlay"></div>
 
   <div class="app-container">
-    <div class="camera-wrapper">
-      <img id="digicam-img" src="digicam.png" alt="Digicam">
-      <div id="screen">
-        <video id="webcam" autoplay playsinline muted></video>
-        <video id="webcam-bloom" autoplay playsinline muted></video>
-        <div id="warm-tint"></div>
-        <div id="countdown-display"></div>
+    <div class="camera-stage" id="camera-stage">
+      <div class="camera-wrapper" id="camera-wrapper">
+        <img id="digicam-img" src="digicam.png" alt="Digicam">
+        <div id="screen">
+          <video id="webcam" autoplay playsinline muted></video>
+          <video id="webcam-bloom" autoplay playsinline muted></video>
+          <div id="warm-tint"></div>
+          <div id="countdown-display"></div>
+        </div>
       </div>
     </div>
 
@@ -290,6 +347,8 @@
   <script>
     const img = document.getElementById('digicam-img');
     const screen = document.getElementById('screen');
+    const cameraStage = document.getElementById('camera-stage');
+    const cameraWrapper = document.getElementById('camera-wrapper');
     const video = document.getElementById('webcam');
     const videoBloom = document.getElementById('webcam-bloom');
     const flashOverlay = document.getElementById('flash-overlay');
@@ -297,6 +356,44 @@
 
     let currentStream = null;
     let currentFacingMode = 'user'; // 'user' = front camera, 'environment' = back camera
+
+    function isMobileOrTabletDevice() {
+      return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    function updateOrientationLayout() {
+      const isPortrait = window.innerHeight > window.innerWidth;
+      const shouldRotateVertical = isMobileOrTabletDevice() && isPortrait;
+
+      document.body.classList.toggle('portrait-vertical', shouldRotateVertical);
+
+      if (shouldRotateVertical) {
+        // Reserve exact visual height/width for rotated 90deg camera body so buttons sit cleanly below
+        const w = cameraWrapper.offsetWidth;
+        const h = cameraWrapper.offsetHeight;
+        if (w && h) {
+          cameraStage.style.width = h + 'px';
+          cameraStage.style.height = w + 'px';
+        }
+
+        // Swap video dimensions inside #screen so rotated video covers the LCD cleanly
+        const sw = screen.offsetWidth;
+        const sh = screen.offsetHeight;
+        if (sw && sh) {
+          screen.style.setProperty('--video-rot-w', sh + 'px');
+          screen.style.setProperty('--video-rot-h', sw + 'px');
+        }
+      } else {
+        cameraStage.style.width = '';
+        cameraStage.style.height = '';
+        screen.style.removeProperty('--video-rot-w');
+        screen.style.removeProperty('--video-rot-h');
+      }
+    }
+
+    window.addEventListener('resize', updateOrientationLayout);
+    window.addEventListener('orientationchange', () => setTimeout(updateOrientationLayout, 100));
 
     // Flash state toggle
     let flash = false;
@@ -363,13 +460,128 @@
     nextFilterBtn.addEventListener('click', () => updateFilter(1));
     prevFilterBtn.addEventListener('click', () => updateFilter(-1));
 
-    // Capture the filtered frame onto a canvas matching the LCD screen's aspect ratio
+    // Pixel-level filter processing (works reliably on iOS Safari where ctx.filter is ignored)
+    function applyPixelFilter(ctx, width, height, activeFilter) {
+      if (activeFilter === 'no_filter') return;
+
+      const imageData = ctx.getImageData(0, 0, width, height);
+      const data = imageData.data;
+
+      if (activeFilter === 'B&W') {
+        for (let i = 0; i < data.length; i += 4) {
+          let lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+          lum *= 1.03;
+          lum = (lum - 128) * 1.25 + 128;
+          lum = Math.max(0, Math.min(255, lum));
+          data[i] = data[i + 1] = data[i + 2] = lum;
+        }
+      } else if (activeFilter === '2000s') {
+        const angle = (-19 * Math.PI) / 180;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        const sat = 2.05;
+
+        const lumR = 0.213, lumG = 0.715, lumB = 0.072;
+        const m00 = lumR + cosA * (1 - lumR) + sinA * (-lumR);
+        const m01 = lumG + cosA * (-lumG) + sinA * (-lumG);
+        const m02 = lumB + cosA * (-lumB) + sinA * (1 - lumB);
+
+        const m10 = lumR + cosA * (-lumR) + sinA * 0.143;
+        const m11 = lumG + cosA * (1 - lumG) + sinA * 0.140;
+        const m12 = lumB + cosA * (-lumB) + sinA * (-0.283);
+
+        const m20 = lumR + cosA * (-lumR) + sinA * (-(1 - lumR));
+        const m21 = lumG + cosA * (-lumG) + sinA * lumG;
+        const m22 = lumB + cosA * (1 - lumB) + sinA * lumB;
+
+        for (let i = 0; i < data.length; i += 4) {
+          let r = data[i];
+          let g = data[i + 1];
+          let b = data[i + 2];
+
+          const sr = r * 0.393 + g * 0.769 + b * 0.189;
+          const sg = r * 0.349 + g * 0.686 + b * 0.168;
+          const sb = r * 0.272 + g * 0.534 + b * 0.131;
+          r = r * 0.68 + sr * 0.32;
+          g = g * 0.68 + sg * 0.32;
+          b = b * 0.68 + sb * 0.32;
+
+          const gray = lumR * r + lumG * g + lumB * b;
+          r = gray + (r - gray) * sat;
+          g = gray + (g - gray) * sat;
+          b = gray + (b - gray) * sat;
+
+          const hr = r * m00 + g * m01 + b * m02;
+          const hg = r * m10 + g * m11 + b * m12;
+          const hb = r * m20 + g * m21 + b * m22;
+
+          r = (hr * 0.96 - 128) * 1.18 + 128;
+          g = (hg * 0.96 - 128) * 1.18 + 128;
+          b = (hb * 0.96 - 128) * 1.18 + 128;
+
+          data[i] = Math.max(0, Math.min(255, r));
+          data[i + 1] = Math.max(0, Math.min(255, g));
+          data[i + 2] = Math.max(0, Math.min(255, b));
+        }
+      }
+
+      ctx.putImageData(imageData, 0, 0);
+    }
+
+    // Cross-browser highlight bloom
+    function applyBloomLayer(targetCtx, sourceCanvas, activeFilter) {
+      if (activeFilter === 'no_filter') return;
+
+      const bw = Math.max(1, Math.round(sourceCanvas.width / 12));
+      const bh = Math.max(1, Math.round(sourceCanvas.height / 12));
+
+      const bloomCanvas = document.createElement('canvas');
+      bloomCanvas.width = bw;
+      bloomCanvas.height = bh;
+      const bCtx = bloomCanvas.getContext('2d');
+      bCtx.drawImage(sourceCanvas, 0, 0, bw, bh);
+
+      const bData = bCtx.getImageData(0, 0, bw, bh);
+      const d = bData.data;
+
+      for (let i = 0; i < d.length; i += 4) {
+        if (activeFilter === '2000s') {
+          let r = ((d[i] * 0.62 - 128) * 3.2 + 128);
+          let g = ((d[i + 1] * 0.62 - 128) * 3.2 + 128);
+          let b = ((d[i + 2] * 0.62 - 128) * 3.2 + 128);
+          r = Math.max(0, Math.min(255, r));
+          g = Math.max(0, Math.min(255, g));
+          b = Math.max(0, Math.min(255, b));
+
+          d[i] = Math.min(255, r * 1.08);
+          d[i + 1] = Math.min(255, g * 0.92);
+          d[i + 2] = Math.min(255, b * 0.68);
+        } else if (activeFilter === 'B&W') {
+          let lum = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+          lum = (lum * 0.65 - 128) * 3.4 + 128;
+          lum = Math.max(0, Math.min(255, lum));
+          d[i] = d[i + 1] = d[i + 2] = lum;
+        }
+      }
+
+      bCtx.putImageData(bData, 0, 0);
+
+      targetCtx.save();
+      targetCtx.globalCompositeOperation = 'screen';
+      targetCtx.globalAlpha = activeFilter === '2000s' ? 0.75 : 0.45;
+      targetCtx.imageSmoothingEnabled = true;
+      targetCtx.drawImage(bloomCanvas, 0, 0, sourceCanvas.width, sourceCanvas.height);
+      targetCtx.restore();
+    }
+
+    // Capture the filtered frame onto a canvas matching the visible LCD screen's visual aspect ratio
     function captureFilteredPhoto() {
       const vw = video.videoWidth;
       const vh = video.videoHeight;
       if (!vw || !vh) return null;
 
       const screenRect = screen.getBoundingClientRect();
+      // getBoundingClientRect() already returns the post-rotation visual width & height on screen
       const targetAspect = screenRect.width && screenRect.height
         ? screenRect.width / screenRect.height
         : vw / vh;
@@ -389,43 +601,27 @@
       canvas.height = Math.round(sHeight);
       const ctx = canvas.getContext('2d');
 
-      // Mirror horizontally only when using the front-facing camera
+      // 1. Draw raw video frame (mirrored if front camera)
       ctx.save();
       if (currentFacingMode === 'user') {
         ctx.translate(canvas.width, 0);
         ctx.scale(-1, 1);
       }
-
-      // 1. Base video frame with active filter
-      if (filter === '2000s') {
-        ctx.filter = 'sepia(0.32) saturate(2.05) hue-rotate(-19deg) brightness(0.96) contrast(1.18) blur(0.35px)';
-      } else if (filter === 'B&W') {
-        ctx.filter = 'grayscale(1) contrast(1.25) brightness(1.03) blur(0.25px)';
-      } else {
-        ctx.filter = 'none';
-      }
       ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
-
-      // 2. Highlight bloom layer (screen blend mode)
-      if (filter === '2000s') {
-        ctx.save();
-        ctx.globalCompositeOperation = 'screen';
-        ctx.globalAlpha = 0.75;
-        ctx.filter = 'brightness(0.62) contrast(3.2) blur(8px) sepia(0.8) saturate(2.5) hue-rotate(-15deg)';
-        ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
-        ctx.restore();
-      } else if (filter === 'B&W') {
-        ctx.save();
-        ctx.globalCompositeOperation = 'screen';
-        ctx.globalAlpha = 0.45;
-        ctx.filter = 'grayscale(1) brightness(0.65) contrast(3.4) blur(7px)';
-        ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
-        ctx.restore();
-      }
-
       ctx.restore();
 
-      // 3. Warm amber multiply overlay for 2000s filter
+      const rawCanvas = document.createElement('canvas');
+      rawCanvas.width = canvas.width;
+      rawCanvas.height = canvas.height;
+      rawCanvas.getContext('2d').drawImage(canvas, 0, 0);
+
+      // 2. Apply pixel-accurate color filter (2000s or B&W)
+      applyPixelFilter(ctx, canvas.width, canvas.height, filter);
+
+      // 3. Composite soft highlight bloom
+      applyBloomLayer(ctx, rawCanvas, filter);
+
+      // 4. Warm amber multiply overlay for 2000s filter
       if (filter === '2000s') {
         ctx.save();
         ctx.globalCompositeOperation = 'multiply';
@@ -437,7 +633,7 @@
         ctx.restore();
       }
 
-      // 4. Subtle digicam flash highlight boost if flash was active
+      // 5. Subtle digicam flash highlight boost if flash was active
       if (flash) {
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
@@ -541,6 +737,8 @@
       screen.style.top = ((top / h) * 100) + '%';
       screen.style.width = (((right - left + 1) / w) * 100) + '%';
       screen.style.height = (((bottom - top + 1) / h) * 100) + '%';
+
+      updateOrientationLayout();
     }
 
     if (img.complete) {
@@ -595,6 +793,7 @@
 
         video.srcObject = stream;
         videoBloom.srcObject = stream;
+        updateOrientationLayout();
       } catch (err) {
         console.error('Camera access denied or unavailable:', err);
       }
@@ -619,6 +818,7 @@
       await startCamera(nextMode);
     });
 
+    updateOrientationLayout();
     startCamera('user');
   </script>
 </body>
