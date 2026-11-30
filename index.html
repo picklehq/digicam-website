@@ -79,17 +79,17 @@
       transform: none !important;
     }
 
-    /* Portrait mode on phone/iPad: bigger vertical digicam, upright feed, keep phone buttons same size */
+    /* Portrait mode on phone/iPad: vertical camera, upright portrait video feed, buttons placed lower below camera */
     body.portrait-vertical .app-container {
       max-width: 98vw;
       max-height: 98vh;
       justify-content: center;
-      gap: 10px;
+      gap: 14px;
     }
 
     body.portrait-vertical #digicam-img {
-      max-width: 76vh;
-      max-height: 118vw;
+      max-width: 72vh;
+      max-height: 112vw;
     }
 
     body.portrait-vertical .camera-wrapper {
@@ -98,15 +98,17 @@
 
     body.portrait-vertical #webcam,
     body.portrait-vertical #webcam-bloom {
-      inset: 0 !important;
-      width: 100% !important;
-      height: 100% !important;
-      transform: scaleX(-1) !important;
+      inset: auto !important;
+      top: 50% !important;
+      left: 50% !important;
+      width: var(--video-rot-w, 100%) !important;
+      height: var(--video-rot-h, 100%) !important;
+      transform: translate(-50%, -50%) rotate(-90deg) scaleX(-1) !important;
     }
 
     body.portrait-vertical #screen.rear-camera #webcam,
     body.portrait-vertical #screen.rear-camera #webcam-bloom {
-      transform: none !important;
+      transform: translate(-50%, -50%) rotate(-90deg) !important;
     }
 
     body.portrait-vertical #countdown-display {
@@ -114,7 +116,7 @@
     }
 
     body.portrait-vertical .controls-row {
-      margin-top: -14% !important;
+      margin-top: 12px !important;
       gap: 12px;
       flex-wrap: nowrap;
     }
@@ -382,9 +384,19 @@
           cameraStage.style.width = h + 'px';
           cameraStage.style.height = w + 'px';
         }
+
+        // Swap video dimensions inside #screen so counter-rotated video covers the LCD cleanly
+        const sw = screen.offsetWidth;
+        const sh = screen.offsetHeight;
+        if (sw && sh) {
+          screen.style.setProperty('--video-rot-w', sh + 'px');
+          screen.style.setProperty('--video-rot-h', sw + 'px');
+        }
       } else {
         cameraStage.style.width = '';
         cameraStage.style.height = '';
+        screen.style.removeProperty('--video-rot-w');
+        screen.style.removeProperty('--video-rot-h');
       }
     }
 
