@@ -7,6 +7,11 @@
   <style>
     * {
       box-sizing: border-box;
+          /* Shift desktop layout up slightly so buttons aren't clipped at the bottom */
+    body:not(.portrait-vertical) .app-container {
+      transform: translateY(-9vh);
+    }
+
     }
 
     html, body {
