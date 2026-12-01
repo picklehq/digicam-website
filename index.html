@@ -30,8 +30,8 @@
       max-height: 98vh;
     }
 
-    /* Laptop & iPad landscape horizontal layout */
-    body:not(.portrait-vertical) .app-container {
+    /* Laptop horizontal layout */
+    body:not(.portrait-vertical):not(.is-ipad) .app-container {
       transform: translateY(-9vh);
     }
 
@@ -51,7 +51,7 @@
       pointer-events: none;
     }
 
-    /* Laptop & iPad landscape digicam size */
+    /* Laptop digicam size */
     #digicam-img {
       display: block;
       max-width: 98vw;
@@ -88,6 +88,39 @@
     #screen.rear-camera #webcam,
     #screen.rear-camera #webcam-bloom {
       transform: none !important;
+    }
+
+    /* iPad landscape: same laptop layout, ~10% smaller and centered vertically so buttons never clip */
+    body.is-ipad:not(.portrait-vertical) .app-container {
+      transform: translateY(-4vh);
+    }
+
+    body.is-ipad:not(.portrait-vertical) #digicam-img {
+      max-width: 88vw;
+      max-height: 122vh;
+    }
+
+    body.is-ipad:not(.portrait-vertical) .controls-row {
+      margin-top: -36%;
+      gap: 26px;
+    }
+
+    body.is-ipad:not(.portrait-vertical) .img-btn img,
+    body.is-ipad:not(.portrait-vertical) .filter-box,
+    body.is-ipad:not(.portrait-vertical) .filter-box img {
+      height: clamp(100px, 13.5vh, 135px);
+    }
+
+    body.is-ipad:not(.portrait-vertical) .triangle-left::after {
+      border-top-width: 9px;
+      border-bottom-width: 9px;
+      border-right-width: 14px;
+    }
+
+    body.is-ipad:not(.portrait-vertical) .triangle-right::after {
+      border-top-width: 9px;
+      border-bottom-width: 9px;
+      border-left-width: 14px;
     }
 
     /* iPad portrait view: keep horizontal camera scaled to width + smaller filter triangles */
@@ -307,7 +340,7 @@
       opacity: 1;
     }
 
-    /* Laptop & iPad landscape buttons */
+    /* Laptop buttons */
     .controls-row {
       position: relative;
       z-index: 30;
@@ -466,12 +499,15 @@
     let currentStream = null;
     let currentFacingMode = 'user'; // 'user' = front camera, 'environment' = back camera
 
+    function isIPadDevice() {
+      const ua = navigator.userAgent;
+      return /iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
     // Only phones rotate vertically; iPads and computers keep the horizontal camera layout
     function isPhoneDevice() {
+      if (isIPadDevice()) return false;
       const ua = navigator.userAgent;
-      const isIPad = /iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      if (isIPad) return false;
-
       if (/iPhone|iPod/i.test(ua)) return true;
       if (/Android/i.test(ua)) {
         return /Mobile/i.test(ua) || Math.min(window.screen.width, window.screen.height) < 600;
@@ -483,6 +519,7 @@
       const isPortrait = window.innerHeight > window.innerWidth;
       const shouldRotateVertical = isPhoneDevice() && isPortrait;
 
+      document.body.classList.toggle('is-ipad', isIPadDevice());
       document.body.classList.toggle('portrait-vertical', shouldRotateVertical);
 
       if (shouldRotateVertical) {
