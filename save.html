@@ -34,6 +34,8 @@
       display: flex;
       justify-content: center;
       align-items: center;
+      flex: 0 0 auto;
+      pointer-events: none;
     }
 
     .camera-wrapper {
@@ -41,15 +43,17 @@
       display: inline-block;
       line-height: 0;
       transform-origin: center center;
+      pointer-events: none;
     }
 
     /* Larger digicam on computer/landscape */
     #digicam-img {
       display: block;
       max-width: 98vw;
-      max-height: 118vh;
+      max-height: 145vh;
       width: auto;
       height: auto;
+      pointer-events: none;
     }
 
     #screen {
@@ -57,6 +61,7 @@
       overflow: hidden !important;
       background-color: #000 !important;
       z-index: 10;
+      pointer-events: auto;
     }
 
     #captured-photo {
@@ -68,7 +73,7 @@
       display: block !important;
     }
 
-    /* Portrait mode on phone/iPad: large vertical digicam + Back/Download buttons placed cleanly below camera body */
+    /* Portrait mode on phone/iPad */
     body.portrait-vertical .app-container {
       width: 100vw;
       max-width: 100vw;
@@ -79,8 +84,8 @@
     }
 
     body.portrait-vertical #digicam-img {
-      max-width: 82vh;
-      max-height: 175vw;
+      max-width: 86vh;
+      max-height: 190vw;
     }
 
     body.portrait-vertical .camera-wrapper {
@@ -97,7 +102,7 @@
     }
 
     body.portrait-vertical .controls-row {
-      margin-top: -5% !important;
+      margin-top: -1% !important;
       gap: 4vw;
       padding: 0 4vw;
       width: 100%;
@@ -108,21 +113,22 @@
     }
 
     body.portrait-vertical .img-btn img {
-      height: clamp(82px, 21vw, 120px);
+      height: clamp(88px, 22vw, 128px);
       max-width: 44vw;
       width: auto;
     }
 
-    /* Larger buttons positioned nicely below the enlarged desktop digicam */
+    /* Larger buttons positioned cleanly below the enlarged desktop digicam */
     .controls-row {
       position: relative;
-      z-index: 20;
+      z-index: 30;
       margin-top: -42%;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 28px;
+      gap: 32px;
       width: 100%;
+      pointer-events: auto;
     }
 
     .img-btn {
@@ -130,6 +136,8 @@
       border: none;
       padding: 0;
       cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -146,10 +154,11 @@
 
     .img-btn img {
       display: block;
-      height: clamp(115px, 15vh, 145px);
+      height: clamp(130px, 17vh, 165px);
       max-width: 44vw;
       width: auto;
       object-fit: contain;
+      pointer-events: none;
     }
   </style>
 </head>
