@@ -101,7 +101,7 @@
     }
 
     body.is-ipad:not(.portrait-vertical) .controls-row {
-      margin-top: -36%;
+      margin-top: -40%;
       gap: 26px;
     }
 
@@ -124,20 +124,24 @@
     }
 
     /* iPad portrait view: keep horizontal camera scaled to width + smaller filter triangles */
+        /* iPad portrait view: keep horizontal camera centered and fitted within 100vw */
     @media (orientation: portrait) {
       body:not(.portrait-vertical) .app-container {
+        width: 100vw;
+        max-width: 100vw;
         transform: translateY(0);
       }
 
       body:not(.portrait-vertical) #digicam-img {
-        max-width: 118vw;
+        max-width: 96vw;
         max-height: 85vh;
       }
 
       body:not(.portrait-vertical) .controls-row {
-        margin-top: -22%;
-        gap: 20px;
+        margin-top: -18%;
+        gap: 18px;
       }
+
 
       body:not(.portrait-vertical) .img-btn img,
       body:not(.portrait-vertical) .filter-box,
