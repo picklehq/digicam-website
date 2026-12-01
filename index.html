@@ -30,7 +30,7 @@
       max-height: 98vh;
     }
 
-    /* Shift horizontal desktop & iPad layout up slightly so buttons aren't clipped */
+    /* Laptop & iPad landscape horizontal layout */
     body:not(.portrait-vertical) .app-container {
       transform: translateY(-9vh);
     }
@@ -51,7 +51,7 @@
       pointer-events: none;
     }
 
-    /* Larger digicam on computer & iPad (horizontal layout) */
+    /* Laptop & iPad landscape digicam size */
     #digicam-img {
       display: block;
       max-width: 98vw;
@@ -90,7 +90,7 @@
       transform: none !important;
     }
 
-    /* When an iPad is held in portrait, keep horizontal layout scaled neatly to the screen width */
+    /* iPad portrait view: keep horizontal camera scaled to width + smaller filter triangles */
     @media (orientation: portrait) {
       body:not(.portrait-vertical) .app-container {
         transform: translateY(0);
@@ -110,6 +110,30 @@
       body:not(.portrait-vertical) .filter-box,
       body:not(.portrait-vertical) .filter-box img {
         height: clamp(85px, 11vw, 125px);
+      }
+
+      body:not(.portrait-vertical) .triangle-btn {
+        padding: 4px;
+      }
+
+      body:not(.portrait-vertical) .triangle-left {
+        left: 3px;
+      }
+
+      body:not(.portrait-vertical) .triangle-right {
+        right: 3px;
+      }
+
+      body:not(.portrait-vertical) .triangle-left::after {
+        border-top-width: 6px;
+        border-bottom-width: 6px;
+        border-right-width: 9px;
+      }
+
+      body:not(.portrait-vertical) .triangle-right::after {
+        border-top-width: 6px;
+        border-bottom-width: 6px;
+        border-left-width: 9px;
       }
     }
 
@@ -283,7 +307,7 @@
       opacity: 1;
     }
 
-    /* Larger buttons positioned cleanly below the enlarged desktop/iPad digicam */
+    /* Laptop & iPad landscape buttons */
     .controls-row {
       position: relative;
       z-index: 30;

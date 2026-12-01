@@ -30,7 +30,7 @@
       max-height: 98vh;
     }
 
-    /* Shift horizontal desktop & iPad layout up slightly so buttons aren't clipped */
+    /* Laptop & iPad landscape horizontal layout */
     body:not(.portrait-vertical) .app-container {
       transform: translateY(-9vh);
     }
@@ -51,7 +51,7 @@
       pointer-events: none;
     }
 
-    /* Larger digicam on computer & iPad (horizontal layout) */
+    /* Laptop & iPad landscape digicam size */
     #digicam-img {
       display: block;
       max-width: 98vw;
@@ -78,7 +78,7 @@
       display: block !important;
     }
 
-    /* When an iPad is held in portrait, keep horizontal layout scaled neatly to the screen width */
+    /* iPad portrait view: keep horizontal camera scaled neatly to the screen width */
     @media (orientation: portrait) {
       body:not(.portrait-vertical) .app-container {
         transform: translateY(0);
@@ -144,7 +144,7 @@
       width: auto;
     }
 
-    /* Larger buttons positioned cleanly below the enlarged desktop/iPad digicam */
+    /* Laptop & iPad landscape buttons */
     .controls-row {
       position: relative;
       z-index: 30;
